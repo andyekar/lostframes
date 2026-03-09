@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LOST FRAMES · AI Curator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: #080808;
+    color: #e0d8c8;
+    font-family: 'Courier New', monospace;
+    position: relative;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    opacity: 0.022;
+    background-image: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,255,255,1) 2px, rgba(255,255,255,1) 4px);
+  }
+  body::after {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(100,0,0,0.1) 100%);
+  }
+  #app { position: relative; z-index: 1; max-width: 740px; margin: 0 auto; padding: 24px 14px 56px; }
+
+  /* API KEY SCREEN */
+  #apiScreen {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .api-box {
+    background: #0f0f0f; border: 1px solid #1e1e1e; border-radius: 8px;
+    padding: 36px 32px; max-width: 480px; width: 100%; text-align: center;
+  }
+  .api-box h2 { font-size: 28px; letter-spacing: 6px; margin-bottom: 6px; text-shadow: 0 0 30px rgba(192,57,43,0.4); }
+  .api-box .sub { font-size: 11px; color: #888; letter-spacing: 3px; margin-bottom: 28px; }
+  .api-box p { font-size: 12px; color: #666; line-height: 1.7; margin-bottom: 20px; }
+  .api-box a { color: #c0392b; text-decoration: none; }
+  .api-box input {
+    width: 100%; padding: 12px 16px; background: #060606;
+    border: 1px solid #2a2a2a; border-radius: 4px; color: #e0d8c8;
+    font-family: 'Courier New', monospace; font-size: 12px; letter-spacing: 2px;
+    margin-bottom: 12px; outline: none;
+  }
+  .api-box input:focus { border-color: #c0392b; }
+  .api-note { font-size: 10px; color: #444; margin-bottom: 20px; line-height: 1.6; }
+
+  /* COMMON */
+  .red { color: #c0392b; }
+  button { font-family: 'Courier New', monospace; cursor: pointer; transition: all 0.2s; }
+
+  .btn-main {
+    width: 100%; padding: 15px; background: #c0392b; color: #fff;
+    border: none; font-size: 12px; letter-spacing: 5px; font-weight: 900;
+    border-radius: 4px; margin-bottom: 20px;
+    box-shadow: 0 4px 24px rgba(192,57,43,0.35);
+  }
+  .btn-main:disabled { background: #111; color: #333; box-shadow: none; cursor: not-allowed; }
+
+  .btn-tab {
+    flex: 1; padding: 10px 6px; background: transparent;
+    color: #888; border: none; font-size: 10px; letter-spacing: 2px; font-weight: 700;
+    border-radius: 3px;
+  }
+  .btn-tab.active { background: #c0392b; color: #fff; }
+
+  .btn-mode {
+    flex: 1; padding: 11px; background: transparent; color: #888;
+    border: 1px solid #2a2a2a; font-size: 11px; letter-spacing: 2px; font-weight: 700;
+    border-radius: 3px;
+  }
+  .btn-mode.active { background: #c0392b; color: #fff; border-color: #c0392b; }
+
+  .btn-plat {
+    padding: 8px 11px; background: transparent; color: #888;
+    border: 1px solid #2a2a2a; font-size: 10px; letter-spacing: 2px; font-weight: 700;
+    border-radius: 3px;
+  }
+  .btn-plat.active { background: #c0392b; color: #fff; border-color: #c0392b; }
+  .btn-plat:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-copy {
+    padding: 7px 14px; background: transparent; color: #888;
+    border: 1px solid #2a2a2a; font-size: 10px; letter-spacing: 2px; font-weight: 700;
+    border-radius: 3px;
+  }
+  .btn-copy.ok { background: #27ae60; color: #fff; border-color: #27ae60; }
+
+  /* HEADER */
+  header { text-align: center; margin-bottom: 26px; }
+  .archive-label { font-size: 10px; letter-spacing: 8px; color: #c0392b; opacity: 0.65; margin-bottom: 6px; }
+  header h1 { font-size: clamp(24px,6vw,40px); font-weight: 900; letter-spacing: 6px; text-shadow: 0 0 40px rgba(192,57,43,0.35); margin-bottom: 4px; }
+  .sub-label { font-size: 11px; letter-spacing: 4px; color: #888; }
+  .divider { width: 60px; height: 1px; background: linear-gradient(90deg,transparent,#c0392b,transparent); margin: 10px auto 0; }
+
+  /* TABS */
+  .tabs { display: flex; gap: 2px; margin-bottom: 18px; background: #0d0d0d; border-radius: 4px; padding: 3px; border: 1px solid #1e1e1e; }
+
+  /* MODES */
+  .modes { display: flex; gap: 8px; margin-bottom: 14px; }
+
+  /* WARN */
+  .warn { background: rgba(192,57,43,0.12); border: 1px solid rgba(192,57,43,0.3); border-radius: 4px; padding: 9px 14px; margin-bottom: 14px; font-size: 11px; color: #c0392b; letter-spacing: 1px; line-height: 1.6; }
+
+  /* FILM CARD */
+  .film-card { background: #0f0f0f; border: 1px solid #1e1e1e; border-radius: 6px; overflow: hidden; animation: fi 0.35s ease; }
+  @keyframes fi { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+  .film-header { background: linear-gradient(135deg,#120808,#100505); padding: 18px 20px; border-bottom: 1px solid #1e1e1e; position: relative; }
+  .film-badge { position: absolute; top: 12px; right: 12px; font-size: 9px; letter-spacing: 2px; padding: 3px 8px; border-radius: 2px; }
+  .film-badge.real { border: 1px solid #2d6a4f; color: #52b788; background: rgba(82,183,136,0.08); }
+  .film-badge.fictional { border: 1px solid #c0392b; color: #e74c3c; background: rgba(192,57,43,0.12); }
+  .film-title { font-size: clamp(15px,3vw,20px); color: #e0d8c8; letter-spacing: 2px; line-height: 1.3; margin: 0 80px 6px 0; }
+  .film-tagline { color: #c0392b; font-size: 11px; letter-spacing: 2px; font-style: italic; margin-bottom: 10px; }
+  .rarity-label { font-size: 9px; color: #3a3a3a; margin-left: 8px; letter-spacing: 1px; }
+
+  .film-body { padding: 18px 20px; border-bottom: 1px solid #1e1e1e; font-size: 13px; color: #beb6a6; line-height: 1.8; }
+
+  .film-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #1e1e1e; border-bottom: 1px solid #1e1e1e; }
+  .meta-cell { background: #0f0f0f; padding: 11px 16px; }
+  .meta-cell.full { grid-column: 1/-1; }
+  .meta-label { font-size: 9px; color: #3a3a3a; letter-spacing: 2px; margin-bottom: 3px; }
+  .meta-value { font-size: 12px; color: #c0b8a8; }
+
+  .platform-bar { padding: 14px 16px; border-bottom: 1px solid #1e1e1e; }
+  .platform-label { font-size: 9px; color: #3a3a3a; letter-spacing: 3px; margin-bottom: 10px; }
+  .platform-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .platform-output { padding: 16px 20px; border-bottom: 1px solid #1e1e1e; animation: fi 0.3s ease; }
+  .output-section-label { font-size: 9px; color: #3a3a3a; letter-spacing: 3px; margin-bottom: 12px; }
+
+  .block { border-radius: 4px; padding: 12px; margin-bottom: 8px; }
+  .block.normal { background: #060606; border: 1px solid #1e1e1e; }
+  .block.highlight { background: rgba(192,57,43,0.12); border: 1px solid rgba(192,57,43,0.3); }
+  .block-label { font-size: 9px; letter-spacing: 2px; margin-bottom: 7px; }
+  .block.normal .block-label { color: #3a3a3a; }
+  .block.highlight .block-label { color: #c0392b; }
+  .block-content { font-size: 13px; color: #e0d8c8; line-height: 1.75; white-space: pre-wrap; }
+
+  .tg-post { background: #060606; border: 1px solid #1e1e1e; border-radius: 4px; padding: 14px; font-size: 13px; line-height: 1.8; color: #e0d8c8; white-space: pre-wrap; margin-bottom: 10px; }
+  .tip { font-size: 11px; color: #888; margin-bottom: 10px; }
+
+  .screen-text-box { background: #060606; border: 1px solid #1e1e1e; border-radius: 4px; padding: 14px; margin-bottom: 8px; }
+  .screen-line { margin-bottom: 6px; line-height: 1.4; }
+  .screen-line.big { font-size: 16px; font-weight: 900; color: #e0d8c8; letter-spacing: 3px; }
+  .screen-line.sm { font-size: 13px; color: #888; letter-spacing: 1px; }
+
+  .film-footer { padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .hashtags { font-size: 10px; color: #3a3a3a; }
+
+  /* NAMES */
+  .info-box { background: #0f0f0f; border: 1px solid #1e1e1e; border-radius: 6px; padding: 18px 20px; margin-bottom: 16px; font-size: 13px; color: #888; line-height: 1.7; }
+  .names-list { display: flex; flex-direction: column; gap: 8px; animation: fi 0.4s ease; }
+  .name-card { background: #0f0f0f; border: 1px solid #1e1e1e; border-radius: 6px; padding: 16px 20px; display: flex; gap: 14px; align-items: flex-start; }
+  .name-num { color: #c0392b; font-size: 22px; font-weight: 900; min-width: 30px; line-height: 1; }
+  .name-title { font-size: 17px; font-weight: 700; color: #e0d8c8; letter-spacing: 2px; margin-bottom: 2px; }
+  .name-handle { font-size: 11px; color: #c0392b; margin-bottom: 5px; }
+  .name-desc { font-size: 12px; color: #888; line-height: 1.5; }
+
+  /* ARCHIVE */
+  .empty-archive { background: #0f0f0f; border: 1px solid #1e1e1e; border-radius: 6px; padding: 48px; text-align: center; color: #3a3a3a; font-size: 12px; letter-spacing: 3px; }
+  .history-list { display: flex; flex-direction: column; gap: 6px; }
+  .history-item { background: #0f0f0f; border: 1px solid #1e1e1e; border-radius: 5px; padding: 12px 16px; display: flex; gap: 10px; align-items: center; }
+  .hist-badge { font-size: 9px; letter-spacing: 2px; padding: 2px 6px; border-radius: 2px; white-space: nowrap; }
+  .hist-badge.myth { border: 1px solid #c0392b; color: #e74c3c; }
+  .hist-badge.arch { border: 1px solid #2d6a4f; color: #52b788; }
+  .hist-title { font-size: 12px; color: #d0c8b8; font-weight: 700; }
+  .hist-genre { font-size: 10px; color: #3a3a3a; margin-top: 2px; }
+
+  /* ERROR */
+  .error-box { background: #1a0505; border: 1px solid #c0392b; border-radius: 4px; padding: 16px; color: #e74c3c; text-align: center; font-size: 12px; }
+
+  .footer { text-align: center; margin-top: 36px; font-size: 9px; color: #222; letter-spacing: 4px; }
+
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<!-- API KEY SCREEN -->
+<div id="apiScreen">
+  <div class="api-box">
+    <div class="archive-label">▓▓ CLASSIFIED ARCHIVE ▓▓</div>
+    <h2>LOST FRAMES</h2>
+    <div class="sub">AI CURATOR · FORGOTTEN THRILLERS OF THE 90s</div>
+    <p>
+      Для работы нужен API-ключ Anthropic.<br>
+      Получи его бесплатно на <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a><br>
+      (раздел «API Keys»)
+    </p>
+    <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-..." autocomplete="off">
+    <div class="api-note">
+      🔒 Ключ хранится только в твоём браузере (localStorage).<br>
+      Никуда не отправляется кроме Anthropic API.
+    </div>
+    <button class="btn-main" style="margin-bottom:0" onclick="saveApiKey()">▶ ВОЙТИ В АРХИВ</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" class="hidden">
+  <header>
+    <div class="archive-label">▓▓ CLASSIFIED ARCHIVE ▓▓</div>
+    <h1>LOST FRAMES</h1>
+    <div class="sub-label">AI CURATOR · FORGOTTEN THRILLERS OF THE 90s</div>
+    <div class="divider"></div>
+  </header>
+
+  <div class="tabs">
+    <button class="btn-tab active" onclick="switchTab('generator', this)">◈ ГЕНЕРАТОР</button>
+    <button class="btn-tab" onclick="switchTab('names', this)">◉ КАНАЛ</button>
+    <button class="btn-tab" onclick="switchTab('archive', this)">▤ АРХИВ</button>
+  </div>
+
+  <!-- GENERATOR TAB -->
+  <div id="tab-generator">
+    <div class="modes">
+      <button class="btn-mode active" id="modeReal" onclick="setMode('real')">📼 РЕАЛЬНЫЙ</button>
+      <button class="btn-mode" id="modeFictional" onclick="setMode('fictional')">👁 ВЫМЫШЛЕННЫЙ</button>
+    </div>
+    <div class="warn hidden" id="fictionalWarn">
+      ⚠ Режим мистификации — художественный проект. Рекомендуется указать это в описании канала.
+    </div>
+    <button class="btn-main" id="generateBtn" onclick="generate()">▶ ИЗВЛЕЧЬ ИЗ АРХИВА</button>
+    <div id="filmOutput"></div>
+  </div>
+
+  <!-- NAMES TAB -->
+  <div id="tab-names" class="hidden">
+    <div class="info-box">AI придумает названия, хэндлы и концепцию канала. Каждый раз разные варианты.</div>
+    <button class="btn-main" id="namesBtn" onclick="generateNames()">▶ ПРИДУМАТЬ НАЗВАНИЯ</button>
+    <div id="namesOutput"></div>
+  </div>
+
+  <!-- ARCHIVE TAB -->
+  <div id="tab-archive" class="hidden">
+    <div id="archiveOutput"><div class="empty-archive">АРХИВ ПУСТ — СГЕНЕРИРУЙ ПЕРВЫЙ ПОСТ</div></div>
+  </div>
+
+  <div class="footer">LOST FRAMES AI CURATOR · FORGOTTEN CINEMA PROJECT</div>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────────────────────
+let apiKey = '';
+let currentMode = 'real';
+let currentPost = null;
+let history = [];
+let platformCache = {};
+let currentPlatform = null;
+
+// ── API KEY ────────────────────────────────────────────────────────────────────
+async function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key) { alert('Введи API-ключ'); return; }
+
+  const btn = document.querySelector('#apiScreen .btn-main');
+  btn.disabled = true;
+  btn.textContent = '▓▓▓ ПРОВЕРКА КЛЮЧА ▓▓▓';
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 10,
+        messages: [{ role: 'user', content: 'hi' }]
+      })
+    });
+    const data = await res.json();
+    if (data.error) {
+      alert('Ошибка: ' + data.error.message);
+      btn.disabled = false;
+      btn.textContent = '▶ ВОЙТИ В АРХИВ';
+      return;
+    }
+    apiKey = key;
+    localStorage.setItem('lf_apikey', key);
+    document.getElementById('apiScreen').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+  } catch(e) {
+    alert('Не удалось подключиться. Проверь интернет и ключ.\n\n' + e.message);
+    btn.disabled = false;
+    btn.textContent = '▶ ВОЙТИ В АРХИВ';
+  }
+}
+
+// Check saved key
+const saved = localStorage.getItem('lf_apikey');
+if (saved && saved.length > 10) {
+  apiKey = saved;
+  document.getElementById('apiScreen').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+}
+
+// ── CLAUDE API ─────────────────────────────────────────────────────────────────
+async function callClaude(system, user = 'Сгенерируй') {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1200,
+      system,
+      messages: [{ role: 'user', content: user }]
+    })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message);
+  const text = data.content?.map(i => i.text || '').join('') || '';
+  return JSON.parse(text.replace(/```json|```/g, '').trim());
+}
+
+// ── PROMPTS ────────────────────────────────────────────────────────────────────
+function filmPrompt(mode) {
+  return `Ты — куратор подпольного архива забытых фильмов 90-х. Стиль: мрачный, атмосферный, как будто откопал VHS на блошином рынке.
+
+${mode === 'real'
+  ? 'Сгенерируй пост о РЕАЛЬНОМ малоизвестном триллере 90-х. Выбирай реально существующие, но очень малоизвестные фильмы. Каждый раз разные.'
+  : 'Создай ВЫМЫШЛЕННЫЙ забытый фильм 90-х. Звучит абсолютно правдоподобно — реалистичные имена, студии. Никаких намёков что выдумка. Художественный проект.'}
+
+Ответь строго JSON без markdown:
+{
+  "title": "Название фильма (год)",
+  "tagline": "Слоган в духе 90-х (1 строка)",
+  "body": "Атмосферное описание, 3-4 предложения. Режиссёр/актёр, странный сюжет, почему забыт.",
+  "director": "${mode === 'real' ? 'Реальный режиссёр' : 'Придуманное имя'}",
+  "country_year": "${mode === 'real' ? 'Страна, год' : 'Придуманная студия, год'}",
+  "genre": "Жанр/поджанр",
+  "rarity": "${mode === 'real' ? 'число 1-5' : '5'}",
+  "vhs_status": "VHS-статус или судьба фильма",
+  "hashtags": "${mode === 'real' ? '#забытоекино #триллер #90е #vhs' : '#lostvhs #забытоекино #триллер #90е'}"
+}`;
+}
+
+function platformPrompt(platform, film) {
+  const info = `Фильм: "${film.title}". Слоган: "${film.tagline}". Описание: "${film.body}". Жанр: ${film.genre}. VHS: ${film.vhs_status}.`;
+  const map = {
+    telegram: `Ты — куратор мрачного архива. Напиши готовый пост для Telegram-канала.
+Стиль: атмосферный, загадочный, 250-400 символов. Символы ◈ ▓ ░ ▤ ◆ вместо эмодзи. Добавь #запись_XXX.
+${info}
+Ответь строго JSON: {"post":"готовый текст","tip":"совет по публикации"}`,
+
+    tiktok: `Ты — сценарист вирусных TikTok-роликов. Сценарий 30-45 секунд.
+Хук цепляет за 3 сек. Тихий голос, короткие фразы. Финал — вопрос для комментариев.
+${info}
+Ответь строго JSON: {"hook":"хук","script":"закадровый текст","ending":"финал/интрига","visuals":"что показывать","tip":"совет по монтажу"}`,
+
+    reels: `Ты — контент-мейкер Instagram Reels. 15-30 секунд, VHS-эффект.
+${info}
+Ответь строго JSON: {"screen_text":["строка1","строка2","строка3","строка4"],"caption":"подпись + хэштеги","audio_tip":"совет по звуку","cover_text":"текст обложки"}`,
+
+    youtube: `Ты — сценарист YouTube Shorts до 60 секунд. Загадочное начало → нагнетание → крючок.
+${info}
+Ответь строго JSON: {"title":"заголовок","script":"сценарий 60-80 слов","thumbnail_text":"текст превью","end_card":"финал + призыв","tags":"теги через запятую"}`
+  };
+  return map[platform];
+}
+
+const CHANNEL_PROMPT = `Придумай 5 названий для Telegram-канала о забытых триллерах 90-х. Мрачный, загадочный стиль. Русский/английский/микс.
+Ответь строго JSON: {"names":[{"name":"название","handle":"@handle_латиницей","description":"почему круто"}]}`;
+
+// ── UI HELPERS ─────────────────────────────────────────────────────────────────
+function switchTab(name, btn) {
+  ['generator','names','archive'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+  });
+  document.querySelectorAll('.btn-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById('modeReal').classList.toggle('active', mode === 'real');
+  document.getElementById('modeFictional').classList.toggle('active', mode === 'fictional');
+  document.getElementById('fictionalWarn').classList.toggle('hidden', mode !== 'fictional');
+}
+
+function rarity(n) {
+  return '<span style="color:#c0392b;letter-spacing:3px">'+('◆'.repeat(+n))+'</span><span style="color:#3a3a3a;letter-spacing:3px">'+('◇'.repeat(5 - +n))+'</span>';
+}
+
+function copyBtn(text, label = 'КОПИРОВАТЬ', id = '') {
+  const uid = id || 'cb_' + Math.random().toString(36).slice(2);
+  return `<button class="btn-copy" id="${uid}" onclick="copyText('${uid}', \`${text.replace(/`/g,'\\`').replace(/\n/g,'\\n')}\`)">${label}</button>`;
+}
+
+function copyText(btnId, text) {
+  navigator.clipboard.writeText(text.replace(/\\n/g, '\n'));
+  const btn = document.getElementById(btnId);
+  if (!btn) return;
+  btn.classList.add('ok');
+  btn.textContent = '✓ СКОПИРОВАНО';
+  setTimeout(() => { btn.classList.remove('ok'); btn.textContent = btn.dataset.label || 'КОПИРОВАТЬ'; }, 1800);
+}
+
+function block(label, content, highlight = false) {
+  return `<div class="block ${highlight ? 'highlight' : 'normal'}">
+    <div class="block-label">${label}</div>
+    <div class="block-content">${escHtml(content)}</div>
+  </div>`;
+}
+
+function escHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── GENERATE FILM ──────────────────────────────────────────────────────────────
+async function generate() {
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = true;
+  btn.textContent = '▓▓▓ СКАНИРОВАНИЕ АРХИВА ▓▓▓';
+  document.getElementById('filmOutput').innerHTML = '';
+  platformCache = {};
+  currentPlatform = null;
+
+  try {
+    const post = await callClaude(filmPrompt(currentMode));
+    currentPost = post;
+    history.unshift({ ...post, mode: currentMode });
+    if (history.length > 12) history.pop();
+    renderFilmCard(post, currentMode);
+    renderArchive();
+  } catch(e) {
+    document.getElementById('filmOutput').innerHTML = `<div class="error-box">Ошибка: ${escHtml(e.message)} — попробуй ещё раз</div>`;
+  }
+
+  btn.disabled = false;
+  btn.textContent = '▶ ИЗВЛЕЧЬ ИЗ АРХИВА';
+}
+
+function renderFilmCard(post, mode) {
+  const baseText = `${post.title}\n${post.tagline}\n\n${post.body}\n\n◈ ${post.vhs_status}\n▤ Режиссёр: ${post.director}\n◆ Жанр: ${post.genre}\n\n${post.hashtags}`;
+  const baseCopyId = 'basecopy';
+
+  document.getElementById('filmOutput').innerHTML = `
+  <div class="film-card">
+    <div class="film-header">
+      <div class="film-badge ${mode === 'fictional' ? 'fictional' : 'real'}">${mode === 'fictional' ? '◈ ВЫМЫШЛЕННЫЙ' : '▤ АРХИВ'}</div>
+      <div class="film-title">${escHtml(post.title)}</div>
+      <div class="film-tagline">${escHtml(post.tagline)}</div>
+      ${rarity(post.rarity)} <span class="rarity-label">РЕДКОСТЬ</span>
+    </div>
+    <div class="film-body">${escHtml(post.body)}</div>
+    <div class="film-meta">
+      <div class="meta-cell"><div class="meta-label">Режиссёр</div><div class="meta-value">${escHtml(post.director)}</div></div>
+      <div class="meta-cell"><div class="meta-label">Страна/Год</div><div class="meta-value">${escHtml(post.country_year)}</div></div>
+      <div class="meta-cell"><div class="meta-label">Жанр</div><div class="meta-value">${escHtml(post.genre)}</div></div>
+      <div class="meta-cell full"><div class="meta-label">📼 Статус</div><div class="meta-value">${escHtml(post.vhs_status)}</div></div>
+    </div>
+    <div class="platform-bar">
+      <div class="platform-label">АДАПТИРОВАТЬ ДЛЯ ПЛАТФОРМЫ</div>
+      <div class="platform-btns">
+        <button class="btn-plat" id="plat-telegram" onclick="selectPlatform('telegram')">✈ TELEGRAM</button>
+        <button class="btn-plat" id="plat-tiktok" onclick="selectPlatform('tiktok')">♪ TIKTOK</button>
+        <button class="btn-plat" id="plat-reels" onclick="selectPlatform('reels')">◎ REELS</button>
+        <button class="btn-plat" id="plat-youtube" onclick="selectPlatform('youtube')">▶ YOUTUBE</button>
+      </div>
+    </div>
+    <div id="platformOutput" class="hidden"></div>
+    <div class="film-footer">
+      <div class="hashtags">${escHtml(post.hashtags)}</div>
+      ${copyBtn(baseText, 'БАЗОВЫЙ ПОСТ', baseCopyId)}
+    </div>
+  </div>`;
+
+  document.getElementById(baseCopyId).dataset.label = 'БАЗОВЫЙ ПОСТ';
+}
+
+// ── PLATFORM ───────────────────────────────────────────────────────────────────
+async function selectPlatform(p) {
+  if (!currentPost) return;
+
+  // Toggle off
+  if (currentPlatform === p) {
+    currentPlatform = null;
+    document.querySelectorAll('.btn-plat').forEach(b => b.classList.remove('active'));
+    document.getElementById('platformOutput').classList.add('hidden');
+    document.getElementById('platformOutput').innerHTML = '';
+    return;
+  }
+
+  document.querySelectorAll('.btn-plat').forEach(b => { b.classList.remove('active'); b.disabled = true; });
+  document.getElementById('plat-' + p).textContent = '▓▓▓';
+
+  if (!platformCache[p]) {
+    try {
+      platformCache[p] = await callClaude(platformPrompt(p, currentPost));
+    } catch(e) {
+      document.getElementById('platformOutput').innerHTML = `<div class="error-box">Ошибка генерации платформы</div>`;
+      document.getElementById('platformOutput').classList.remove('hidden');
+      document.querySelectorAll('.btn-plat').forEach(b => b.disabled = false);
+      restorePlatBtns();
+      return;
+    }
+  }
+
+  currentPlatform = p;
+  document.querySelectorAll('.btn-plat').forEach(b => { b.disabled = false; });
+  restorePlatBtns();
+  document.getElementById('plat-' + p).classList.add('active');
+  renderPlatformOutput(p, platformCache[p]);
+}
+
+function restorePlatBtns() {
+  const labels = { telegram: '✈ TELEGRAM', tiktok: '♪ TIKTOK', reels: '◎ REELS', youtube: '▶ YOUTUBE' };
+  Object.entries(labels).forEach(([key, label]) => {
+    const b = document.getElementById('plat-' + key);
+    if (b) b.textContent = label;
+  });
+}
+
+function renderPlatformOutput(p, pd) {
+  const out = document.getElementById('platformOutput');
+  out.classList.remove('hidden');
+  out.innerHTML = '';
+
+  let html = '<div class="platform-output">';
+
+  if (p === 'telegram') {
+    const copyId = 'tgcopy';
+    html += `<div class="output-section-label">ГОТОВЫЙ TELEGRAM-ПОСТ</div>`;
+    html += `<div class="tg-post">${escHtml(pd.post)}</div>`;
+    if (pd.tip) html += `<div class="tip">💡 ${escHtml(pd.tip)}</div>`;
+    html += copyBtn(pd.post, 'КОПИРОВАТЬ ПОСТ', copyId);
+  }
+
+  if (p === 'tiktok') {
+    const scriptFull = `ХУК:\n${pd.hook}\n\nСЦЕНАРИЙ:\n${pd.script}\n\nФИНАЛ:\n${pd.ending}\n\nВИЗУАЛ:\n${pd.visuals}`;
+    html += `<div class="output-section-label">СЦЕНАРИЙ TIKTOK · 30–45 СЕК</div>`;
+    html += block('🎣 ХУК (первые 3 сек)', pd.hook, true);
+    html += block('🎙 ЗАКАДРОВЫЙ ТЕКСТ', pd.script);
+    html += block('❓ ФИНАЛ / ИНТРИГА', pd.ending, true);
+    html += block('🎬 ЧТО ПОКАЗЫВАТЬ', pd.visuals);
+    if (pd.tip) html += block('💡 СОВЕТ', pd.tip);
+    html += copyBtn(scriptFull, 'КОПИРОВАТЬ СЦЕНАРИЙ', 'tkcopy');
+  }
+
+  if (p === 'reels') {
+    html += `<div class="output-section-label">INSTAGRAM REELS · 15–30 СЕК</div>`;
+    html += `<div class="screen-text-box"><div class="meta-label" style="margin-bottom:8px">📱 ТЕКСТ НА ЭКРАНЕ</div>`;
+    (pd.screen_text || []).forEach((line, i) => {
+      html += `<div class="screen-line ${i === 0 ? 'big' : 'sm'}">${escHtml(line)}</div>`;
+    });
+    html += `</div>`;
+    html += block('🖼 ТЕКСТ ОБЛОЖКИ', pd.cover_text);
+    html += block('📝 ПОДПИСЬ ПОД REELS', pd.caption);
+    html += block('🎵 ЗВУК', pd.audio_tip);
+    html += copyBtn(pd.caption || '', 'КОПИРОВАТЬ ПОДПИСЬ', 'rlscopy');
+  }
+
+  if (p === 'youtube') {
+    const ytFull = `${pd.title}\n\n${pd.script}\n\n${pd.end_card}\n\nТЕГИ: ${pd.tags}`;
+    html += `<div class="output-section-label">YOUTUBE SHORTS · до 60 СЕК</div>`;
+    html += `<div class="block normal"><div class="block-label">📌 ЗАГОЛОВОК</div><div class="block-content" style="font-size:15px;font-weight:700">${escHtml(pd.title)}</div></div>`;
+    html += block('🎙 СЦЕНАРИЙ', pd.script);
+    html += `<div class="block highlight"><div class="block-label" style="color:#c0392b">🖼 ТЕКСТ НА ПРЕВЬЮ</div><div class="block-content" style="font-size:16px;font-weight:900;letter-spacing:3px">${escHtml(pd.thumbnail_text)}</div></div>`;
+    html += block('🔚 ФИНАЛЬНАЯ ФРАЗА', pd.end_card);
+    html += `<div class="block normal"><div class="block-label">🏷 ТЕГИ</div><div class="block-content" style="color:#888">${escHtml(pd.tags)}</div></div>`;
+    html += copyBtn(ytFull, 'КОПИРОВАТЬ ВСЁ', 'ytcopy');
+  }
+
+  html += '</div>';
+  out.innerHTML = html;
+}
+
+// ── CHANNEL NAMES ──────────────────────────────────────────────────────────────
+async function generateNames() {
+  const btn = document.getElementById('namesBtn');
+  btn.disabled = true;
+  btn.textContent = '▓▓▓ ГЕНЕРАЦИЯ ▓▓▓';
+  document.getElementById('namesOutput').innerHTML = '';
+
+  try {
+    const data = await callClaude(CHANNEL_PROMPT);
+    let html = '<div class="names-list">';
+    data.names.forEach((item, i) => {
+      const copyId = 'namecopy' + i;
+      html += `<div class="name-card">
+        <div class="name-num">0${i+1}</div>
+        <div style="flex:1">
+          <div class="name-title">${escHtml(item.name)}</div>
+          ${item.handle ? `<div class="name-handle">${escHtml(item.handle)}</div>` : ''}
+          <div class="name-desc">${escHtml(item.description)}</div>
+        </div>
+        ${copyBtn(item.name, 'COPY', copyId)}
+      </div>`;
+    });
+    html += '</div>';
+    document.getElementById('namesOutput').innerHTML = html;
+    data.names.forEach((item, i) => {
+      const b = document.getElementById('namecopy' + i);
+      if (b) b.dataset.label = 'COPY';
+    });
+  } catch(e) {
+    document.getElementById('namesOutput').innerHTML = `<div class="error-box">Ошибка — попробуй ещё раз</div>`;
+  }
+
+  btn.disabled = false;
+  btn.textContent = '▶ ПРИДУМАТЬ НАЗВАНИЯ';
+}
+
+// ── ARCHIVE ────────────────────────────────────────────────────────────────────
+function renderArchive() {
+  if (!history.length) {
+    document.getElementById('archiveOutput').innerHTML = '<div class="empty-archive">АРХИВ ПУСТ — СГЕНЕРИРУЙ ПЕРВЫЙ ПОСТ</div>';
+    return;
+  }
+  let html = '<div class="history-list">';
+  history.forEach(f => {
+    html += `<div class="history-item">
+      <div class="hist-badge ${f.mode === 'fictional' ? 'myth' : 'arch'}">${f.mode === 'fictional' ? 'МИФ' : 'АРХ'}</div>
+      <div style="flex:1">
+        <div class="hist-title">${escHtml(f.title)}</div>
+        <div class="hist-genre">${escHtml(f.genre)}</div>
+      </div>
+      ${rarity(f.rarity)}
+    </div>`;
+  });
+  html += '</div>';
+  document.getElementById('archiveOutput').innerHTML = html;
+}
+</script>
+</body>
+</html>
